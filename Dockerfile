@@ -5,7 +5,7 @@ FROM golang:1.23.4-alpine3.20 AS builder
 WORKDIR /src
 
 # 先只复制依赖清单，最大化缓存命中
-COPY go.mod go.sum ./
+COPY go.mod ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 
