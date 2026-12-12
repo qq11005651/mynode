@@ -22,7 +22,7 @@ RUN adduser -D -g '' appuser
 WORKDIR /app
 COPY --from=builder /app/server /app/server
 # 复制自定义 nginx 配置（见下方第 2 步）
-COPY COPY nginx/default.conf /etc/nginx/http.d/default.conf
+COPY nginx/default.conf /etc/nginx/http.d/default.conf
 
 # 创建启动脚本：后台启动 Go 服务，前台运行 Nginx 保持容器存活
 RUN printf '#!/bin/sh\n/app/server &\nnginx -g "daemon off;"\n' > /app/start.sh && \
