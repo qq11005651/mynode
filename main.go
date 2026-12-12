@@ -57,7 +57,7 @@ const indexHTML = `<!DOCTYPE html>
 </head>
 <body>
     <div class="card">
-        <h1>Nginx + Go 架构运行中</h1>
+        <h1>Nginx + Go v3架构运行中</h1>
         <div class="badge">● 生产环境就绪 (80 端口代理)</div>
         <div class="info">
             <div><strong>后端容器 ID：</strong>%s</div>
