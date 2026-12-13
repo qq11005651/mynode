@@ -1,4 +1,2 @@
-module my-go-app
-
+module nginx-go-test
 go 1.23
-
