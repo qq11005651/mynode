@@ -4,15 +4,14 @@
 FROM golang:1.23.4-alpine3.20 AS builder
 WORKDIR /src
 
-# 先只复制依赖清单，最大化缓存命中
-COPY go.mod ./
+# 优先复制依赖文件以利用缓存
+COPY go.mod go.sum* ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 
-# 再复制源码
 COPY . .
 
-# 支持多架构：docker buildx build --platform=linux/amd64,linux/arm64
+# 支持多架构构建
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -23,30 +22,34 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ---------- 运行阶段 ----------
 FROM alpine:3.20
 
-# tini：作为 PID 1 正确转发信号 / 回收僵尸进程
 RUN apk --no-cache add ca-certificates tzdata nginx tini \
- && adduser -D -H -u 10001 -g "" appuser \
- && mkdir -p /app/static /tmp/nginx \
- && chown -R appuser:appuser /app /tmp/nginx
+    && adduser -D -H -u 10001 -g "" appuser \
+    && mkdir -p /app/static /tmp/nginx/client_temp /tmp/nginx/proxy_temp /tmp/nginx/fastcgi_temp /tmp/nginx/uwsgi_temp /tmp/nginx/scgi_temp /var/log/nginx \
+    && chown -R appuser:appuser /app /tmp/nginx /var/log/nginx /var/lib/nginx
 
 ENV TZ=Asia/Hong_Kong
+# 建议在 Go 代码中读取此环境变量作为监听端口（默认 8081）
+ENV PORT=8081
 
 WORKDIR /app
+
 COPY --from=builder /out/server /app/server
-COPY nginx/nginx.conf   /etc/nginx/nginx.conf
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/default.conf /etc/nginx/http.d/default.conf
-COPY static/            /app/static/
-COPY start.sh           /app/start.sh
+COPY static/ /app/static/
+COPY start.sh /app/start.sh
 
-RUN chmod +x /app/start.sh && chown -R appuser:appuser /app
+# 清理可能存在的 Windows CRLF 换行符并赋权
+RUN sed -i 's/\r$//' /app/start.sh \
+    && chmod +x /app/start.sh /app/server \
+    && chown -R appuser:appuser /app
 
-# 非 root 运行（nginx 监听 8080，避免需要 root 绑 80）
 USER appuser
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
+    CMD wget -qO- http://127.0.0 >/dev/null || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["/app/start.sh"]
